@@ -1,6 +1,10 @@
 use logform::{Format, LogInfo};
 use reqwest::blocking::Client;
-use std::{collections::HashMap, sync::Mutex, time::Duration};
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 use winston_proxy_transport::Proxy;
 use winston_transport::Transport;
 
@@ -9,7 +13,7 @@ pub struct HttpTransportOptions {
     pub url: String,
     pub headers: Option<HashMap<String, String>>,
     pub level: Option<String>,
-    pub format: Option<Format>,
+    pub format: Option<Arc<dyn Format<Input = LogInfo> + Send + Sync>>,
     pub timeout: Option<Duration>,
     pub batch_size: Option<usize>,
 }
@@ -115,8 +119,8 @@ impl Transport for HttpTransport {
         self.options.level.as_ref()
     }
 
-    fn get_format(&self) -> Option<&Format> {
-        self.options.format.as_ref()
+    fn get_format(&self) -> Option<Arc<dyn Format<Input = LogInfo> + Send + Sync>> {
+        self.options.format.clone()
     }
 
     fn flush(&self) -> Result<(), String> {
@@ -141,7 +145,7 @@ impl Proxy for HttpTransport {
     fn ingest(&self, logs: Vec<LogInfo>) -> Result<(), String> {
         let formatted_logs: Vec<LogInfo> = if let Some(fmt) = &self.options.format {
             logs.iter()
-                .filter_map(|log| fmt.transform(log.clone(), None))
+                .filter_map(|log| fmt.transform(log.clone()))
                 .collect()
         } else {
             logs.iter().cloned().collect()
@@ -193,7 +197,7 @@ impl HttpTransportBuilder {
         self
     }
 
-    pub fn format(mut self, format: Format) -> Self {
+    pub fn format(mut self, format: Arc<dyn Format<Input = LogInfo> + Send + Sync>) -> Self {
         self.options.format = Some(format);
         self
     }
@@ -383,7 +387,7 @@ mod tests {
         let transport = HttpTransport::builder().url(&url).build();
 
         let log = LogInfo::new("info", "Test single log");
-        transport.log(timestamp().transform(log, None).unwrap());
+        transport.log(timestamp().transform(log).unwrap());
 
         // Give some time for the log to be sent and processed by the server
         thread::sleep(Duration::from_millis(200));
@@ -420,8 +424,8 @@ mod tests {
         // Send first two logs that should be batched
         let log1 = LogInfo::new("warn", "Test log 1 in batch");
         let log2 = LogInfo::new("error", "Test log 2 in batch");
-        transport.log(timestamp().transform(log1, None).unwrap());
-        transport.log(timestamp().transform(log2, None).unwrap());
+        transport.log(timestamp().transform(log1).unwrap());
+        transport.log(timestamp().transform(log2).unwrap());
 
         // Give enough time for server to process
         thread::sleep(Duration::from_millis(500));
@@ -480,7 +484,7 @@ mod tests {
 
         // Send one more log that should be buffered
         let log3 = LogInfo::new("info", "Test log for flush");
-        transport.log(timestamp().transform(log3, None).unwrap());
+        transport.log(timestamp().transform(log3).unwrap());
 
         // Give time to buffer
         //thread::sleep(Duration::from_millis(100));
@@ -588,7 +592,7 @@ mod tests {
             .build();
 
         let log = LogInfo::new("info", "Test with custom headers");
-        transport.log(timestamp().transform(log, None).unwrap());
+        transport.log(timestamp().transform(log).unwrap());
 
         thread::sleep(Duration::from_millis(200));
 
