@@ -83,7 +83,7 @@ impl HttpTransport {
     }
 }
 
-impl Transport for HttpTransport {
+impl Transport<LogInfo> for HttpTransport {
     fn log(&self, info: LogInfo) {
         // If batching is enabled, buffer the log
         if let Some(batch_size) = self.options.batch_size {
@@ -115,14 +115,6 @@ impl Transport for HttpTransport {
         }
     }
 
-    fn get_level(&self) -> Option<&String> {
-        self.options.level.as_ref()
-    }
-
-    fn get_format(&self) -> Option<Arc<dyn Format<Input = LogInfo> + Send + Sync>> {
-        self.options.format.clone()
-    }
-
     fn flush(&self) -> Result<(), String> {
         // Flush any buffered logs
         if let Ok(mut buffer) = self.buffer.lock() {
@@ -135,8 +127,8 @@ impl Transport for HttpTransport {
     }
 }
 
-impl Proxy for HttpTransport {
-    fn proxy(&self, _target: &dyn Proxy) -> Result<usize, String> {
+impl Proxy<LogInfo> for HttpTransport {
+    fn proxy(&self, _target: &dyn Proxy<LogInfo>) -> Result<usize, String> {
         // Returning error instead of Ok(0) here is to ensure this is only used as a target in proxying instead of as a source
         // this is because this transport typically does not hold logs locally and having it as a source does not make sense, however it fits to be used as a target
         Err("HttpTransport cannot act as a source for proxying".to_string())

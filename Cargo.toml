@@ -11,10 +11,10 @@ keywords = ["winston", "transport"]
 categories = ["development-tools::debugging"]
 
 [dependencies]
-logform = { version = "0.5.1", features = ["serde"] }
+logform = { version = "0.6.2", features = ["serde"] }
 reqwest = { version = "0.12.15", features = ["blocking", "json"] }
-winston_proxy_transport = "0.3.0"
-winston_transport = "0.5.0"
+winston_proxy_transport = "0.4.0"
+winston_transport = "0.6.0"
 
 [dev-dependencies]
 serde_json = "1.0.140"
